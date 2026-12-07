@@ -3723,7 +3723,7 @@
       <button class="lb-tab" id="statsTabLb">TOP 11</button>
       <button class="lb-tab" id="statsTabLeagues">LEAGUES</button>
     </div>
-    <div id="fullGameStatsLoggedOut" style="display:none; font-size:12px; letter-spacing:0.08em; opacity:0.6; margin:12px 0; text-align:center; line-height:1.6;">
+    <div id="fullGameStatsLoggedOut" data-default="SIGN IN TO SEE YOUR STATS AND TOP 11 POSITION." style="display:none; font-size:12px; letter-spacing:0.08em; opacity:0.6; margin:12px 0; text-align:center; line-height:1.6;">
       SIGN IN TO SEE YOUR STATS AND TOP 11 POSITION.
     </div>
 
@@ -4655,6 +4655,8 @@ function resetStatsOverlay(title, iconSrc) {
   document.getElementById('statsTabStatsContent').style.display = 'none';
   document.getElementById('statsTabLbContent').style.display = 'none';
   document.getElementById('statsTabLeaguesContent').style.display = 'none';
+  document.getElementById('anagramTodayBox')?.remove();
+  { const lo = document.getElementById('fullGameStatsLoggedOut'); if (lo) lo.textContent = lo.dataset.default; }
   document.getElementById('statsOverlayBadgesSection').style.display = 'none';
   document.getElementById('statsOverlayMilestonesSection').style.display = 'none';
   document.getElementById('statsOverlayBestScoresSection').style.display = 'none';
@@ -5915,11 +5917,41 @@ async function openAnagramStats() {
   overlay.classList.add('show');
 
   if (!sbClient || !currentUser) {
+    loggedOut.textContent = 'SIGN IN TO SEE YOUR STATS.';
     loggedOut.style.display = '';
     document.getElementById('statsTabStatsContent').style.display = 'none';
     return;
   }
   loggedOut.style.display = 'none';
+
+  // Everyone's average today, above the player's own stats
+  const statsBlock = document.getElementById('statsOverlayStats');
+  document.getElementById('anagramTodayBox')?.remove();
+  const todayBox = document.createElement('div');
+  todayBox.id = 'anagramTodayBox';
+  todayBox.style.cssText = 'display:flex;border:2px solid var(--gold-dark);margin-bottom:14px;';
+  const boxCell = (id, label) => `
+    <div style="flex:1;text-align:center;padding:10px 6px;">
+      <div id="${id}" style="font-size:24px;font-weight:900;color:var(--gold);line-height:1.1;">…</div>
+      <div style="font-size:9px;letter-spacing:0.12em;opacity:0.5;margin-top:3px;">${label}</div>
+    </div>`;
+  todayBox.innerHTML = boxCell('anagramTodayAvg', "TODAY'S AVERAGE")
+    + '<div style="width:2px;background:var(--gold-dark);"></div>'
+    + boxCell('anagramTodayPlayers', 'PLAYERS TODAY');
+  statsBlock.parentNode.insertBefore(todayBox, statsBlock);
+  sbClient.rpc('elevensies_anagram_today_stats').then(({ data: ts }) => {
+    const r = Array.isArray(ts) ? ts[0] : ts;
+    const a = document.getElementById('anagramTodayAvg');
+    const n = document.getElementById('anagramTodayPlayers');
+    if (!a || !n) return;
+    a.textContent = r && r.avg_score != null ? r.avg_score : '—';
+    n.textContent = r && r.players_scored != null ? r.players_scored : '0';
+  }).catch(() => {
+    const a = document.getElementById('anagramTodayAvg');
+    const n = document.getElementById('anagramTodayPlayers');
+    if (a) a.textContent = '—';
+    if (n) n.textContent = '—';
+  });
 
   ['statsOverlayGames','statsOverlayStreak','statsOverlayBest','statsOverlayAvgWord'].forEach(id => {
     document.getElementById(id).textContent = '…';
